@@ -392,11 +392,12 @@ body.q-low #crt{display:none}
 #rotateOverlay{display:none!important}       /* desktop windows are landscape */
 #torchBtn,#runBtn,#listBtn,#actBtn{display:none!important}
 
-/* in-game key hint bar */
+/* in-game key hint bar — appears briefly at night start, then fades out */
 #keybar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:16px;
   background:rgba(5,8,14,.74);border:1px solid #26324a;border-radius:10px;padding:8px 18px;
-  font-size:14px;color:#9fb2d0;pointer-events:none;white-space:nowrap}
-#keybar.hidden{display:none}
+  font-size:14px;color:#9fb2d0;pointer-events:none;white-space:nowrap;
+  opacity:0;transition:opacity 1.1s ease, visibility 0s linear 1.1s;visibility:hidden}
+#keybar.on{opacity:1;visibility:visible;transition:opacity 1.1s ease}
 #keybar b{color:var(--amber);font-weight:700}
 #keybar #kbAct.hl{color:#ffe9b8}
 #keybar #kbAct.hl::before{content:'▸ ';color:var(--amber)}
@@ -687,7 +688,7 @@ button{cursor:pointer}
 </div>
 
 <!-- ======== PC KEY HINT BAR ======== -->
-<div id="keybar" class="hidden">
+<div id="keybar">
   <span><b>WASD</b> حرکت</span>
   <span id="kbAct"><b>E</b> تعامل</span>
   <span><b>T</b> چراغ‌قوه</span>
@@ -2433,7 +2434,7 @@ function mashTalk() {
     W.mashIntroNight = n; // talked before the objective asked — the objective will skip itself
     if (n === 1) {
       Dlg.show([
-        { sp: 'مش رضا', tx: 'اهلا فرهاد جان، خوش اومدی. من مش رضام؛ این مغازه‌ی منه.' },
+        { sp: 'مش رضا', tx: 'سلام فرهاد جان، خوش اومدی. من مش رضام؛ این مغازه‌ی منه.' },
         { sp: 'فرهاد', tx: 'چند ساله این‌جا هستین؟' },
         { sp: 'مش رضا', tx: 'هفت سال پسرم. اجاره‌ش از همه‌جا ارزون‌تره… برای همینه که موندم. فقط برای همین.' },
         { sp: 'فرهاد', tx: 'فقط واسه اجاره؟' },
@@ -2444,7 +2445,7 @@ function mashTalk() {
     if (n === 2) {
       // talking to Mash starts the night's work — no phone needed
       Night.spawnerOn = true;
-      Night.currentObjective = 'به ماشین‌ها و مشتری‌ها رسیدگی کن';
+      Night.currentObjective = 'به ماشین‌ها رسیدگی کن';
       setObjective(Night.currentObjective);
       Dlg.show([
         { sp: 'فرهاد', tx: 'مش رضا، دیشب صدای کوبه نیومد از اون اتاق؟' },
@@ -2480,13 +2481,13 @@ function mashTalk() {
   /* ---- repeat talks: a rotating pool per night ---- */
   const pools = {
     1: [
-      'مشتریای مغازه رو هم تنها نذار؛ پول‌شون حسابه، دعواشون حساب نیست.',
+      'سوپرمارکت کارِ منه؛ تو فقط حواست به پمپ‌ها باشه که صف نکشه.',
       'برق اگه رفت، فیوزها تو اتاق برقه. نرم و بی‌سروصدا برو، کاری نداره.',
       'همین‌طور که کار می‌کنی چایی هم بمون؛ قوری تازه دم کردم.',
       'ماشینا که صف بستن نگران نشو؛ تا کارت تموم شه وایسا. فقط بی‌جواب نذارشون.'
     ],
     2: [
-      'گفتم باد بود پسرم. انقدر گوگو نکن؛ کارت رو بکن.',
+      'گفتم باد بود پسرم. انقدر غصه‌ش رو نخور؛ کارت رو بکن.',
       'سرویس‌های بهداشتی رو از دیروز کسی تمیز نکرده… اگه بو عجیب دیدی تعجب نکن.',
       'دیشب خوابیدم یا بیدار بودم؟… راستش خودمم مطمئن نیستم.',
       'بین پمپ‌ها و مغازه رو سر کن؛ وسطِ حیاط خیلی تنها نمی‌مونی.'
@@ -2768,7 +2769,7 @@ const Spawner = {
     if (!c.noMarket && this.mkT <= 0) { // some nights the shop stays shut
       this.mkT = rnd(c.mkEvery[0], c.mkEvery[1]);
       const waiting = W.customers.filter(x => !x.dead && (x.state === 'queue' || x.state === 'watch' || x.state === 'silentWait')).length;
-      if (waiting < 3 && (!c.mkTarget || Night.mkServed < c.mkTarget)) spawnMarketCustomer(Night.n);
+      if (waiting < 3 && c.mkTarget && Night.mkServed < c.mkTarget) spawnMarketCustomer(Night.n); // shop customers only from night 4
     }
   }
 };
@@ -2933,7 +2934,7 @@ const Night = {
       E(3, () => { setObjective('منتظر تماس تلفن بمان…'); });
       E(8, () => Phone.call([
         'سلام. من صاحبِ پمپم. خوش اومدی به شیفتِ شب.',
-        'کارش ساده‌ست؛ ماشین که اومد بنزین بزن. سوپرمارکت هم با مش رضاست؛ مشتری چی خواست بده.',
+        'کارش ساده‌ست؛ ماشین که اومد بنزین بزن. سوپرمارکت هم کارِ مش رضاست؛ تو فعلاً فقط سرِ پمپ‌ها بمون.',
         'حقوق بالا، پرداختِ روزانه. مثل همه‌ی بچه‌های قبلی.',
         'یه نکته‌ی کوچیک: اون درِ فلزیِ تهِ حیاط رو باز نکن. لازم هم نیست براش فکر کنی.',
         'برق اگه رفت، برو اتاق برق و فیوزها رو بکش بالا. موفق باشی.'
@@ -2943,7 +2944,7 @@ const Night = {
     }
     if (n === 2) {
       E(6, () => { if (W.mashIntroNight === 2) return; setObjective('از مش رضا درباره‌ی صدای دیشب بپرس'); toastMaybe('مش رضا پشت پیشخوانه…'); });
-      E(75, () => { if (!Night.spawnerOn) { Night.spawnerOn = true; Night.currentObjective = 'به ماشین‌ها و مشتری‌ها رسیدگی کن'; setObjective(Night.currentObjective); } });
+      E(75, () => { if (!Night.spawnerOn) { Night.spawnerOn = true; Night.currentObjective = 'به ماشین‌ها رسیدگی کن'; setObjective(Night.currentObjective); } });
       E(100, () => { toastMsg('…یه ماشین در محوطه‌ی پمپا وایساده و فقط نگاه می‌کنه…', true, 3600); spawnMarketCustomer(2, 'strange', 'stare'); });
       E(150, () => spawnCar(2));
       E(160, () => { toastMsg('…یه نفر از دروازه اومد تو… رفت پشت مغازه و فقط به دیوار نگاه می‌کنه…', true, 3600); spawnMarketCustomer(2, 'strange', 'watchdoor'); });
@@ -3162,10 +3163,10 @@ function doLightning() {
 function showTutorial() {
   Save.data.tutorialSeen = true; Save.save();
   setTimeout(() => Dlg.show([
-    { sp: 'راهنما', tx: 'اهرمِ پایینِ صفحه فرهاد رو جابه‌جا می‌کنه. دکمه‌ی «دویدن» رو نگه دار تا تندتر بره.' },
-    { sp: 'راهنما', tx: 'دکمه‌ی بزرگِ عمل: گفتگو، سوخت‌گیری، فیوز و درها. هر کاری نزدیک باشه، اسمش روی دکمه میاد.' },
-    { sp: 'راهنما', tx: '«چراغ‌قوه» برای تاریکی و قطعی برق. «لیست مشتری‌ها» کارهای در انتظار رو نشون میده.' },
-    { sp: 'راهنما', tx: 'برای رد کردن گفتگوها روی متن بزن. مواظب باش… این‌جا شب‌ها بلندتر از روزه.' }
+    { sp: 'راهنما', tx: PC_BUILD ? 'با کلیدهای W و A و S و D فرهاد رو جابه‌جا کن. Shift رو نگه دار تا تندتر بدوه.' : 'اهرمِ پایینِ صفحه فرهاد رو جابه‌جا می‌کنه. دکمه‌ی «دویدن» رو نگه دار تا تندتر بره.' },
+    { sp: 'راهنما', tx: PC_BUILD ? 'کلید E برای هر تعاملی: گفتگو، سوخت‌گیری، فیوز و درها. هر کاری نزدیک باشه، اسمش پایینِ صفحه کنار E میاد.' : 'دکمه‌ی بزرگِ عمل: گفتگو، سوخت‌گیری، فیوز و درها. هر کاری نزدیک باشه، اسمش روی دکمه میاد.' },
+    { sp: 'راهنما', tx: PC_BUILD ? 'کلید T چراغ‌قوه رو روشن و خاموش می‌کنه. کلید E (وقتی هدفی نزدیک نیست) لیست مشتری‌ها رو باز می‌کنه.' : '«چراغ‌قوه» برای تاریکی و قطعی برق. «لیست مشتری‌ها» کارهای در انتظار رو نشون میده.' },
+    { sp: 'راهنما', tx: PC_BUILD ? 'برای رد کردن گفتگوها E یا Enter بزن. مواظب باش… این‌جا شب‌ها بلندتر از روزه.' : 'برای رد کردن گفتگوها روی متن بزن. مواظب باش… این‌جا شب‌ها بلندتر از روزه.' }
   ]), 1200);
 }
 
@@ -3898,6 +3899,7 @@ document.addEventListener('DOMContentLoaded', boot);
 
 /* ================= PC SHELL (keyboard-first) ================= */
 /* This file only exists in the PC build. Mouse still works everywhere. */
+window.PC_BUILD = true; // night scripts switch their tutorial lines to keyboard hints
 (function () {
   'use strict';
   const SCREEN_IDS = ['menuMain', 'menuNights', 'menuSettings', 'menuAchv', 'menuCredits', 'menuHelp', 'menuPause', 'nightSummary', 'endCredits', 'introScreens'];
@@ -3952,12 +3954,16 @@ document.addEventListener('DOMContentLoaded', boot);
     }
   };
 
-  /* ---------- in-game key hint bar ---------- */
+  /* ---------- in-game key hint bar: shows for a few seconds, then fades away ---------- */
+  let kbUntil = 0, kbWasActive = false;
   function updateKeybar() {
     const bar = document.getElementById('keybar');
     if (!bar) return;
-    const show = G.state === 'play' && !Nav.visibleAny();
-    bar.classList.toggle('hidden', !show);
+    const active = G.state === 'play' && !Nav.visibleAny();
+    if (active && !kbWasActive) kbUntil = performance.now() + 6500; // a few seconds each time play begins/resumes
+    kbWasActive = active;
+    const show = active && performance.now() < kbUntil;
+    bar.classList.toggle('on', show);
     const act = document.getElementById('kbAct');
     if (act) {
       const can = G.state === 'play' && !Dlg.active && !G.modalOpen && curInteract;
